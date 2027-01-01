@@ -60,6 +60,8 @@ class remote_fetcher {
             'api.dailymotion.com',
             'fast.wistia.com',
             'sproutvideo.com',
+            // Embed pages, read for the poster of a private video.
+            'videos.sproutvideo.com',
             'rumble.com',
             'kinescope.io',
             'rutube.ru',
@@ -205,6 +207,35 @@ class remote_fetcher {
     }
 
     /**
+     * Like {@see self::fetch()}, but serve a recent successful response from the cache.
+     *
+     * Failed fetches are not cached, so a provider that was briefly down is retried.
+     *
+     * @param string $url The URL to fetch.
+     * @param array $allowedhosts Allowed host patterns.
+     * @return string The response body, or an empty string if the request failed.
+     * @throws \moodle_exception If the URL is not on the allow list.
+     */
+    public static function fetch_cached(string $url, array $allowedhosts): string {
+        if (!self::url_is_allowed($url, $allowedhosts)) {
+            throw new \moodle_exception('fetchurlnotallowed', 'mod_interactivevideo');
+        }
+
+        $cache = \cache::make('mod_interactivevideo', 'iv_provider_responses');
+        $key = sha1($url);
+        $body = $cache->get($key);
+        if ($body !== false) {
+            return $body;
+        }
+
+        $body = self::request($url);
+        if ($body !== '') {
+            $cache->set($key, $body);
+        }
+        return $body;
+    }
+
+    /**
      * Fetch a provider URL, returning an empty string rather than throwing.
      *
      * Used where the fetch only enriches a record with a title, poster image or duration.
@@ -287,6 +318,7 @@ class remote_fetcher {
         // tags, so the request must not insist on JSON: doing so makes the HTML providers
         // content-negotiate down to a short error document instead of the page.
         $curl->setHeader('Accept: application/json, text/html;q=0.9, */*;q=0.8');
+        $curl->setHeader('Referer: ' . $CFG->wwwroot);
         $response = $curl->get($url, [], [
             'CURLOPT_TIMEOUT' => self::TIMEOUT,
             'CURLOPT_CONNECTTIMEOUT' => self::TIMEOUT,
