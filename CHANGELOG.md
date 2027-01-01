@@ -2,6 +2,75 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.5.3] - 2026-12-21
+### Changed
+- Added Referer header ($CFG->wwwroot) in remote_fetcher::fetch; effectively, fixed thumbnail issue on Vimeo video with restricted domains.
+
+## [2.5.1] - 2026-12-10
+### Added
+- Editor: Ctrl/Cmd + click on an interaction in the list selects it, switching bulk editing on if it is off. It no longer opens or plays the interaction.
+
+### Fixed
+- Editor: keyboard shortcuts stopped working after clicking the video, a button or a checkbox, until you clicked an empty area.
+- Editor: after copying interactions, reopening the editor of the same activity left the keyboard shortcuts, Paste and the clean-up after deleting interactions not working.
+- Opened interactions at the bottom, in the drawer or over the video showed a stray browser focus line, cut off by their container. Keyboard focus now shows a ring inside the interaction that follows its rounded corners.
+- Showing an interaction below the video could make the video wider, so it ran under the floating toolbar or past the page edge. The video now only narrows to the interaction's width, and the interaction keeps clear of the toolbar too.
+- Editor: copied interactions stayed stored after Paste, so Paste stayed on and pasted them again. Pasting now clears them and turns Paste off, in other open editor tabs too.
+- Editor: uploading or pasting interactions said they were imported even when every one was skipped, because its type is not enabled on the site or the video already has the one allowed. The editor now says nothing was imported when that happens, and names the skipped interactions and why.
+- On a new site installed together with content type add-ons, the built-in interaction types started out disabled. Installing now enables every installed type, as the setting's default does.
+
+### Security
+- Editor requests are tied to the activity they were authorised for. Getting, copying, quick-editing and deleting interactions, their logs, the XP override and the report only reach records of that activity, and groups of its course. Copying needs the edit capability; listing another activity's interactions (the Import dialog) needs it in that activity.
+- The interaction form and Upload take the activity, course and context from the page, so they can no longer save into, or overwrite an interaction of, another activity.
+- Import and Paste copy the stored originals, need edit rights in the activity they come from, and keep only the title and timestamp from the request.
+- Course defaults are saved and deleted for the course of the page only; the Import dialog lists the current user's courses, and only activities of courses they can edit.
+
+### Interaction types
+Released alongside 2.5.1. Update these too.
+
+- **Skip Segment 1.2.1** (`ivplugin_skipsegment`, 2026121000), security: adding a skip segment saves into the activity of the page only. The activity, course and context come from the server, and only the start, end and completion setting from the request.
+- **Annotations 1.8.1** (`local_ivannotation`, 2026120900), security: adding an annotation canvas needs `mod/interactivevideo:edit` in the activity. Before, any logged-in user could add one to any activity and set any of its fields.
+- **Playlist 1.6.1** (`local_ivplaylist`, 2026121000), security: adding a playlist needs `mod/interactivevideo:edit` in the activity. The item's fields are set on the server.
+- **Analytics 1.4.2** (`local_ivanalytics`, 2026121001), security:
+  - Adding an analytics item needs `mod/interactivevideo:edit` in the activity.
+  - Viewing progress is saved for the current user and activity only.
+  - Reading another user's latest progress needs `mod/interactivevideo:viewreport`.
+- **Form 1.7.2** (`local_ivform`, 2026121002), security: downloading submission files needs access to the activity. Another user's submission needs `mod/interactivevideo:viewreport`. Folder and zip names are cleaned.
+- **PDF viewer 1.5.1** (`local_ivpdfviewer`, 2026121000), fixed: editing a PDF viewer opens with its stored PDF and audio files, so saving no longer fails with "Required" unless the PDF is uploaded again. Also in Flexbook.
+- **Audio track 1.2.1** (`local_ivaudiotrack`, 2026121000), **Quiz 1.3.1** (`local_ivquiz`, 2026121000) and **Video track 1.4.1** (`local_ivvideotrack`, 20261210000), fixed:
+  - Saving one of these went through the user's draft area 0. Its files stayed there and were copied onto the next Audio track, Quiz or Video track saved within about 4 days.
+  - Each save now uses its own empty draft area, so an item keeps exactly the files its content links to. The Quiz fix also covers Flexbook.
+  - Items saved before this update may still hold extra files that nothing displays.
+
+## [2.5] - 2026-11-27
+### Added
+- New appearance setting: Video watermark. Shows text over the video in a corner, in the format `text|color|opacity|size%|position`. The text scales with the video width, stays on the picture when the video is letterboxed (including fullscreen), lets clicks through, and can include the viewer's details with {fullname}, {firstname}, {lastname}, {username}, {email} and {idnumber}.
+- New `getPoster(url)` method on every provider player (all except HTML5 video). It returns the video's poster URL without building a player, so embeds outside the activity (filter_iv) can show a poster before the video loads. Most providers answer through oEmbed or their API; Kinescope and Viostream read the image from the video page, and private SproutVideo videos read it from their embed page.
+- New `mod_interactivevideo/player/poster` module with the shared lookups: `fetchThumbnail()` (oEmbed thumbnail), `fetchPage()` (a provider page fetched through Moodle) and `fetchPageImage()` (the page's preview image).
+- Bunny Stream and Rutube: playback speed control. A speed picked in the provider's own menu is kept in sync.
+- Rutube, Vidyard and Wistia: the captions menu lists the video's caption tracks, and picking one (or none) switches the player's captions.
+- Course format support: mTube LI (`format_mtubeli`), alongside mTube.
+
+### Changed
+- Interaction forms show the Learning outcomes section only when the activity has outcomes attached.
+- Provider metadata fetched through Moodle (`get_from_url`) is cached for an hour in the new `iv_provider_responses` cache, so videos embedded outside the activity are not refetched for every viewer. Failed fetches are not cached.
+- Players embedded outside an Interactive Video activity (for example in a page or forum post) can fetch provider metadata and VdoCipher playback details for anyone who can access the course.
+- `videos.sproutvideo.com` is on the list of provider hosts Moodle may fetch from.
+- PeerTube reads the aspect ratio from the video's API answer (also for HLS-only videos) instead of downloading the video's metadata.
+- The search box in the interaction type picker is focused and selected once the dialog has opened.
+- Activity cards on the course page lift slightly on hover instead of zooming.
+
+### Fixed
+- Inline Interactive Videos appear in the course overview table again, also when the course format shows a course index.
+- Bunny Stream: `iframe.mediadelivery.net` and `player.mediadelivery.net` watch, embed and play links are recognised in the activity form and by the plugin's link-type detection. The video no longer autoplays before the player reports ready.
+- Panopto: links where `id` is not the first parameter, e.g. `?start=5&id=...`, are recognised.
+- Vimeo: channel, group, showcase and unlisted links resolve to the right video, and the player works on pages without the activity's video wrapper (e.g. filter_iv embeds).
+- Vidyard and Rutube: caption tracks that share a language can be told apart. Rutube keeps the chosen track when the player applies its own remembered one.
+- PeerTube: the video's real aspect ratio is known before the player is ready, so the activity sizes the video correctly.
+- SoundCloud and Spotify: several players can share a page; each finds its own iframe.
+- DynTube: the video no longer starts playing on load just to read its duration.
+- The side panel stays above Moodle's sticky footer.
+
 ## [2.4] - 2026-11-10
 ### Added
 - New appearance setting: Show start screen only, open video on play. Outside distraction-free mode, the activity page shows the start screen in a 16:9 frame without loading the video. Play opens the video in a full-viewport popup, and the view is recorded when the popup opens.
@@ -10,7 +79,6 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - Sound effects are short tones generated in the browser by the new `mod_interactivevideo/sound` module, replacing the alarm, points-awarded and pop audio files. Marking an interaction as not done plays its own sound. The content bank uses the same module.
 - Icons and toolbar buttons no longer spin on hover.
-- Interaction forms show the Learning outcomes section only when the activity has outcomes attached.
 
 ### Fixed
 - Closing the "Launch in popup" player no longer throws an error when it was opened from the activity name link.
